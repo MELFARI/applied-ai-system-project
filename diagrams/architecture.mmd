@@ -1,0 +1,13 @@
+flowchart LR
+    F[WhatsApp message] --> T[Twilio]
+    T --> A[Python app]
+    A --> R[RAG: find relevant conversation history]
+    R --> M[AI drafts a reply]
+    M --> G[Basic safety check]
+    G --> Mode{Reply mode}
+    Mode -->|Approval| H[You review and approve]
+    Mode -->|Automatic| S[Send reply]
+    H --> S
+    S --> T
+    T --> F
+    R <--> D[(Conversation history)]

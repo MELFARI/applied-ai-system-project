@@ -1,0 +1,40 @@
+flowchart TD
+    WA[WhatsApp user] -->|Incoming message| TW[Twilio WhatsApp]
+    TW -->|HTTPS webhook| API[FastAPI webhook endpoint]
+    API --> SIG{Validate Twilio signature}
+    SIG -->|Invalid| REJECT[Reject request]
+    SIG -->|Valid| DEDUPE{Message already processed?}
+    DEDUPE -->|Yes| ACK[Return success without reprocessing]
+    DEDUPE -->|No| STORE[Persist incoming message in SQLite]
+
+    STORE --> MODE{Reply mode}
+    MODE -->|Approval| JOB[Create pending reply job]
+    MODE -->|Automatic| AGENT
+
+    JOB --> REVIEW[Approval UI]
+    REVIEW -->|Approve or edit| AGENT
+    REVIEW -->|Reject| DONE[Mark job rejected]
+
+    AGENT[RAG response pipeline] --> RETRIEVE[Retrieve relevant conversation chunks]
+    RETRIEVE --> VDB[(Local vector store)]
+    VDB --> RETRIEVE
+    RETRIEVE --> PROMPT[Build grounded prompt with source references]
+    PROMPT --> LLM[Language model]
+    LLM --> CHECK[Grounding and safety checks]
+    CHECK -->|Insufficient context or failed check| HOLD[Hold response and request review]
+    HOLD --> REVIEW
+    CHECK -->|Pass| OUT[Prepare WhatsApp reply]
+    OUT --> LIMIT{Within WhatsApp limits?}
+    LIMIT -->|No| HOLD
+    LIMIT -->|Yes| SEND[Send through Twilio API]
+    SEND --> TW
+    TW -->|Delivery status webhook| STATUS[Update delivery status]
+    STATUS --> STORE
+
+    IMPORT[User imports authorized chat export] --> PARSE[Parse and chunk history]
+    PARSE --> EMBED[Create embeddings]
+    EMBED --> VDB
+
+    STORE --> LOG[Structured application logs]
+    CHECK --> LOG
+    SEND --> LOG
